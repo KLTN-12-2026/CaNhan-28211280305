@@ -1,77 +1,180 @@
-# CaNhan-28211280305
-## TÊN ĐỀ TÀI:Xây dựng nền tảng giao tiếp thời gian thực WebConnect RT ứng dụng Socket.IO
-## 1. Tác giả
+**Đề tài:** Xây dựng nền tảng giao tiếp thời gian thực WebConnect RT ứng dụng Socket.IO
 
-- **Sinh viên:** Đỗ Huỳnh Tài.
-- **Mã sinh viên:** 28211280305.
-- **Lớp:** K28TPM17.
-- **Giảng viên hướng dẫn:** ThS. Lương Thị Thu Phương.
-- **Đơn vị:** Khoa Công nghệ Thông tin.
+## Thông tin khóa luận
 
-## 2. Giới thiệu dự án
+- **Sinh viên:** Đỗ Huỳnh Tài
+- **Mã sinh viên:** 28211280305
+- **Lớp:** K28TPM17
+- **Giảng viên hướng dẫn:** ThS. Lương Thị Thu Phương
+- **Đơn vị:** Khoa Công nghệ Thông tin
 
-WebConnect RT là dự án được thực hiện trong khuôn khổ khóa luận tốt nghiệp ngành Công nghệ Phần mềm, với mục tiêu xây dựng một nền tảng giao tiếp thời gian thực trên Web sử dụng Socket.IO.
+## Giới thiệu
 
-Hệ thống hướng đến việc hỗ trợ người dùng trao đổi thông tin trực tuyến thông qua các chức năng nhắn tin cá nhân, trò chuyện nhóm, quản lý bạn bè và theo dõi trạng thái trực tuyến. Bên cạnh đó, dự án định hướng tích hợp AI Smart Reply nhằm gợi ý câu trả lời dựa trên ngữ cảnh hội thoại, đồng thời xây dựng hệ thống quản trị để quản lý người dùng và báo cáo vi phạm.
+WebConnect RT là ứng dụng giao tiếp thời gian thực trên nền tảng Web. Người dùng có thể nhắn tin cá nhân hoặc theo nhóm, quản lý bạn bè, thực hiện cuộc gọi audio/video và cùng làm việc trên ghi chú hoặc bảng trắng. Hệ thống cũng có các chức năng bảo mật tài khoản, gợi ý phản hồi bằng AI và quản trị nội dung/người dùng.
 
-## 3. Mục tiêu dự án
+## Chức năng
 
-- Xây dựng nền tảng chat thời gian thực trên Web hoạt động ổn định.
-- Triển khai cơ chế giao tiếp hai chiều giữa Client và Server sử dụng Socket.IO.
-- Phát triển các chức năng quản lý người dùng, bạn bè và nhóm trò chuyện.
-- Tích hợp AI Smart Reply hỗ trợ gợi ý phản hồi thông minh theo ngữ cảnh hội thoại.
-- Xây dựng hệ thống quản trị phục vụ quản lý người dùng, xử lý báo cáo và thống kê hoạt động.
-- Kiểm thử, đánh giá hiệu năng và hoàn thiện hệ thống theo phạm vi khóa luận.
+- **Tài khoản và bảo mật:** Đăng ký, xác minh email bằng OTP, đăng nhập, cập nhật hồ sơ, đổi mật khẩu, quản lý phiên đăng nhập, xác thực hai bước qua email và xóa tài khoản.
+- **Nhắn tin:** Trò chuyện cá nhân và nhóm; gửi văn bản, ảnh, PDF, DOC và DOCX; trả lời tin nhắn; thả cảm xúc; thu hồi tin đã gửi hoặc xóa tin ở phía mình.
+- **Trạng thái và đọc tin:** Hiển thị người dùng online, trạng thái đang nhập và trạng thái đã đọc.
+- **Bạn bè:** Tìm kiếm người dùng, gửi/nhận lời mời, kết bạn, hủy kết bạn và chặn/bỏ chặn.
+- **Gọi audio/video:** Cuộc gọi WebRTC 1–1, chia sẻ màn hình trong cuộc gọi video và lưu lịch sử cuộc gọi.
+- **Cộng tác nhóm:** Shared Notes được lưu và đồng bộ khi cập nhật; Shared Whiteboard hỗ trợ nét vẽ và ghi chú, người dùng lưu thay đổi để đồng bộ cho thành viên.
+- **AI Smart Reply:** Tạo gợi ý trả lời dựa trên nội dung hội thoại, sử dụng Google Gemini API.
+- **Quản trị:** Dashboard thống kê, quản lý tài khoản và vai trò, xử lý báo cáo, xem ngữ cảnh hội thoại liên quan và theo dõi nhật ký quản trị.
+- **Giao diện:** Chế độ sáng/tối, giao diện thích ứng với kích thước màn hình.
 
-## 4. Công nghệ sử dụng
+### Vai trò quản trị
 
-- **Ngôn ngữ lập trình:** JavaScript.
-- **Frontend:** ReactJS.
-- **Thư viện giao diện:** shadcn/ui.
-- **CSS Framework:** Tailwind CSS.
-- **Backend:** Node.js, ExpressJS.
+Hệ thống có ba vai trò: `user`, `admin` và `superadmin`. Admin có thể quản lý tài khoản người dùng thường và xử lý báo cáo. Chỉ Super Admin được thay đổi vai trò. Các API quản trị bảo vệ tài khoản Super Admin khỏi bị khóa, xóa hoặc hạ quyền.
+
+## Công nghệ
+
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, Zustand.
+- **Backend:** Node.js, Express 5, Mongoose.
 - **Cơ sở dữ liệu:** MongoDB.
-- **Giao tiếp thời gian thực:** Socket.IO.
-- **Xác thực người dùng:** JWT, OTP.
-- **Tích hợp AI:** Google Gemini API.
-- **Công cụ phát triển:** Visual Studio Code, Git, GitHub.
+- **Realtime:** Socket.IO.
+- **Cuộc gọi:** WebRTC, dùng Socket.IO để trao đổi tín hiệu.
+- **Ảnh và tệp:** Cloudinary.
+- **Email:** Nodemailer với dịch vụ Gmail.
+- **AI:** Google Gemini API.
+- **Xác thực:** JWT, OTP, refresh token qua cookie bảo mật.
 
-## 5. Chức năng chính
+## Cấu trúc repository
 
-- **Quản lý tài khoản:** Đăng ký, đăng nhập và cập nhật thông tin cá nhân.
-- **Nhắn tin thời gian thực:** Gửi và nhận tin nhắn cá nhân, hỗ trợ trò chuyện nhóm.
-- **Quản lý tin nhắn:** Gửi hình ảnh và phương tiện, đánh dấu tin nhắn đã đọc.
-- **Quản lý bạn bè:** Tìm kiếm người dùng, gửi và xử lý lời mời kết bạn, hủy kết bạn và chặn người dùng.
-- **Trạng thái trực tuyến:** Theo dõi trạng thái online của bạn bè.
-- **AI Smart Reply:** Gợi ý câu trả lời dựa trên ngữ cảnh hội thoại.
-- **Tùy chỉnh giao diện:** Hỗ trợ giao diện sáng và tối.
-- **Quản trị hệ thống:** Quản lý tài khoản, phân quyền, khóa hoặc mở khóa người dùng.
-- **Thống kê và báo cáo:** Theo dõi hoạt động hệ thống, thống kê người dùng và tin nhắn, xử lý báo cáo vi phạm.
+```text
+.
+├── backend/
+│   ├── src/
+│   │   ├── controllers/     # Xử lý nghiệp vụ và API
+│   │   ├── libs/            # Kết nối MongoDB, email
+│   │   ├── middlewares/     # Xác thực, phân quyền, upload
+│   │   ├── models/          # Mongoose schemas
+│   │   ├── routes/          # Các tuyến API
+│   │   ├── socket/          # Socket.IO và sự kiện realtime
+│   │   ├── utils/           # Hàm dùng chung
+│   │   └── server.js        # Khởi tạo Express và HTTP server
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/      # Thành phần giao diện
+│   │   ├── lib/             # Axios và tiện ích
+│   │   ├── pages/           # Các trang
+│   │   ├── services/        # Gọi API
+│   │   ├── stores/          # Trạng thái Zustand
+│   │   └── types/           # Kiểu TypeScript
+│   └── package.json
+└── README.md
+```
 
-## 6. Cấu trúc dự án
+## Yêu cầu
 
+- Node.js và npm.
+- MongoDB cục bộ hoặc MongoDB Atlas.
+- Tài khoản Cloudinary để tải ảnh và tài liệu.
+- Tài khoản Gmail cùng App Password để gửi OTP.
+- Google Gemini API key để sử dụng Smart Reply.
+- Trình duyệt. Micro, camera và chia sẻ màn hình cần được cấp quyền; trình duyệt thường yêu cầu HTTPS khi chạy ngoài `localhost`.
 
+## Cài đặt và chạy local
 
-## 7. Yêu cầu hệ thống
+### 1. Lấy mã nguồn
 
-- **Node.js:** Môi trường thực thi JavaScript phía máy chủ.
-- **npm:** Công cụ quản lý các thư viện phụ thuộc.
-- **MongoDB:** Cơ sở dữ liệu phục vụ lưu trữ thông tin người dùng, tin nhắn và dữ liệu liên quan.
-- **Google Gemini API:** Sử dụng khi triển khai chức năng AI Smart Reply.
-- **Trình duyệt Web hiện đại:** Phục vụ truy cập và sử dụng ứng dụng.
-- **Visual Studio Code:** Môi trường hỗ trợ phát triển mã nguồn.
-- **Git và GitHub:** Quản lý và lưu trữ mã nguồn.
+```bash
+git clone <repository-url>
+cd CaNhan-28211280305
+```
 
+Thay `<repository-url>` bằng URL repository của dự án.
 
-## 8. Hướng dẫn cài đặt và chạy dự án
+### 2. Cấu hình backend
 
+Tạo file `backend/.env` và điền các giá trị phù hợp:
 
+```dotenv
+PORT=5001
+CLIENT_URL=http://localhost:5173
+MONGODB_URI=mongodb://127.0.0.1:27017/webconnect-rt
+ACCESS_TOKEN_SECRET=<secret-ngau-nhien-va-du-dai>
 
-## 9. Trạng thái dự án
+CLOUDINARY_CLOUD_NAME=<cloudinary-cloud-name>
+CLOUDINARY_API_KEY=<cloudinary-api-key>
+CLOUDINARY_API_SECRET=<cloudinary-api-secret>
 
-Dự án WebConnect RT đang trong quá trình phát triển theo kế hoạch khóa luận tốt nghiệp, với thời gian thực hiện dự kiến từ ngày 28/09/2026 đến ngày 22/12/2026.
+EMAIL_USER=<gmail-dung-de-gui-otp>
+EMAIL_PASSWORD=<gmail-app-password>
 
-Các giai đoạn thực hiện bao gồm phân tích và thiết kế hệ thống, phát triển Backend và cơ sở dữ liệu, phát triển Frontend và tích hợp AI, kiểm thử, hoàn thiện và triển khai.
+GEMINI_API_KEY=<google-gemini-api-key>
 
-Các chức năng và kết quả trong README thể hiện mục tiêu của đề tài; trạng thái hoàn thành thực tế sẽ được cập nhật trong quá trình phát triển.
+# Tùy chọn: username của tài khoản đã đăng ký sẽ làm Super Admin
+SUPER_ADMIN_USERNAME=<username-super-admin>
+```
 
+Cài dependencies và chạy backend:
+
+```bash
+cd backend
+npm install
+npm run dev
+```
+
+Backend mặc định lắng nghe tại `http://localhost:5001`; có thể đổi cổng bằng `PORT`.
+Giữ terminal này chạy backend. Mở terminal thứ hai tại thư mục gốc repository để chạy frontend.
+
+### 3. Cấu hình và chạy frontend
+
+Tạo file `frontend/.env`:
+
+```dotenv
+VITE_API_URL=http://localhost:5001/api
+VITE_SOCKET_URL=http://localhost:5001
+```
+
+Cài dependencies và khởi động Vite:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Lệnh thường dùng
+
+Chạy từ thư mục tương ứng:
+
+| Thư mục     | Lệnh              | Mục đích                                |
+| ----------- | ----------------- | --------------------------------------- |
+| `backend/`  | `npm run dev`     | Chạy backend với nodemon                |
+| `backend/`  | `npm start`       | Chạy backend                            |
+| `frontend/` | `npm run dev`     | Chạy Vite ở chế độ phát triển           |
+| `frontend/` | `npm run build`   | Kiểm tra TypeScript và build production |
+| `frontend/` | `npm run lint`    | Chạy ESLint                             |
+| `frontend/` | `npm run preview` | Xem thử bản build production            |
+
+Backend hiện chưa khai báo script kiểm thử trong `backend/package.json`.
+
+## API và realtime
+
+| API                  | Chức năng                                                         |
+| -------------------- | ----------------------------------------------------------------- |
+| `/api/auth`          | Đăng ký, OTP, đăng nhập, refresh token, đăng xuất và xác minh 2FA |
+| `/api/users`         | Hồ sơ, cài đặt bảo mật, phiên đăng nhập, chặn người dùng          |
+| `/api/friends`       | Danh sách bạn bè và lời mời kết bạn                               |
+| `/api/conversations` | Hội thoại, thành viên nhóm, tin nhắn, Shared Notes và Whiteboard  |
+| `/api/messages`      | Gửi tin, upload ảnh/tài liệu, cảm xúc, thu hồi/xóa và tải tệp     |
+| `/api/ai`            | Gợi ý Smart Reply                                                 |
+| `/api/reports`       | Tạo báo cáo                                                       |
+| `/api/admin`         | Thống kê, người dùng, báo cáo và nhật ký quản trị                 |
+
+Socket.IO xử lý sự kiện nhắn tin, trạng thái online/đang nhập, cập nhật phản ứng và tín hiệu cuộc gọi. Frontend kết nối Socket.IO tại `VITE_SOCKET_URL`.
+
+## Lưu ý vận hành
+
+- Để gọi WebRTC, cần cấp quyền micro; gọi video cần thêm camera. Chia sẻ màn hình chỉ dùng được trong cuộc gọi video.
+- Upload ảnh giới hạn 5 MB; PDF/DOC/DOCX giới hạn 10 MB.
+- Tài liệu gửi qua chat hiện hỗ trợ PDF, DOC và DOCX. Chỉ tải xuống tệp từ người gửi đáng tin cậy.
+- Các tính năng gửi email, upload Cloudinary và Smart Reply cần cấu hình dịch vụ tương ứng trong backend.
+
+## Trạng thái dự án
+
+WebConnect RT được phát triển trong khuôn khổ khóa luận tốt nghiệp, với thời gian thực hiện dự kiến từ ngày 28/09/2026 đến ngày 22/12/2026. README mô tả các chức năng hiện có và cách thiết lập môi trường phát triển; phạm vi có thể tiếp tục thay đổi trong quá trình hoàn thiện và kiểm thử.

@@ -21,7 +21,29 @@ const DirectMessageCard = ({ convo }: { convo: Conversation }) => {
   const otherUser = convo.participants.find((p) => p._id !== user._id);
   if (!otherUser) return null;
   const unreadCount = convo.unreadCounts[user._id];
-  const lastMessage = convo.lastMessage?.content || (convo.lastMessage?.imgUrl ? "Đã gửi một ảnh" : "");
+  const cachedMessages = messages[convo._id]?.items ?? [];
+  const cachedLastMessage = cachedMessages[cachedMessages.length - 1];
+  const cachedMessageMatchesPreview =
+    !convo.lastMessage || cachedLastMessage?._id === convo.lastMessage._id;
+  const lastMessageContent =
+    convo.lastMessage?.content ||
+    (cachedMessageMatchesPreview ? cachedLastMessage?.content : "");
+  const lastMessageImage =
+    convo.lastMessage?.imgUrl ||
+    (cachedMessageMatchesPreview ? cachedLastMessage?.imgUrl : null);
+  const lastMessageAttachment =
+    convo.lastMessage?.attachment ||
+    (cachedMessageMatchesPreview ? cachedLastMessage?.attachment : null);
+  const lastMessage = convo.lastMessage?.isRecalled
+    ? "Tin nhắn đã được thu hồi"
+    : convo.lastMessage?.isDeletedForMe
+      ? "Tin nhắn đã xóa"
+      : lastMessageContent ||
+        (lastMessageImage
+          ? "Đã gửi một ảnh"
+          : lastMessageAttachment
+            ? "Đã gửi một tệp"
+            : "");
   const handleSelectConversation = async (id: string) => {
     setActiveConversation(id);
     if (!messages[id]) {

@@ -12,6 +12,7 @@ import SharedNote from "../models/SharedNote.js";
 import SharedBoard from "../models/SharedBoard.js";
 import Report from "../models/Report.js";
 import AdminLog from "../models/AdminLog.js";
+import { io } from "../socket/index.js";
 
 const updateBlockedUser = async (req, res, shouldBlock) => {
   try {
@@ -30,6 +31,10 @@ const updateBlockedUser = async (req, res, shouldBlock) => {
       return res.status(404).json({ message: "Người dùng không tồn tại" });
     }
 
+    const conversation = await Conversation.findOne({
+      type: "direct",
+      "participants.userId": { $all: [currentUserId, targetUser._id] },
+    }).select("_id");
     const update = shouldBlock
       ? { $addToSet: { blockedUsers: targetUser._id } }
       : { $pull: { blockedUsers: targetUser._id } };
@@ -42,9 +47,25 @@ const updateBlockedUser = async (req, res, shouldBlock) => {
       targetUser.blockedUsers.some(
         (id) => id.toString() === currentUserId.toString()
       );
+    const blockedUsers = updatedUser.blockedUsers.map((id) => id.toString());
+    io.to(currentUserId.toString()).emit("blocked-users:updated", {
+      blockedUsers,
+    });
+
+    if (conversation) {
+      const payload = {
+        conversationId: conversation._id.toString(),
+        isBlocked,
+      };
+      io.to(currentUserId.toString()).emit(
+        "conversation:block-status-updated",
+        payload,
+      );
+      io.to(userId).emit("conversation:block-status-updated", payload);
+    }
 
     return res.status(200).json({
-      blockedUsers: updatedUser.blockedUsers.map((id) => id.toString()),
+      blockedUsers,
       isBlocked,
     });
   } catch (error) {
@@ -79,6 +100,78 @@ export const getBlockedUsers = async (req, res) => {
   } catch (error) {
     console.error("Lỗi khi lấy danh sách người dùng bị chặn:", error);
     return res.status(500).json({ message: "Lỗi hệ thống" });
+  }
+};
+
+export const getPublicProfile = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ message: "Người dùng không hợp lệ" });
+    }
+
+    const user = await User.findById(userId).select(
+      "displayName username avatarUrl bio createdAt lastSeenAt",
+    );
+    if (!user) {
+      return res.status(404).json({ message: "Người dùng không tồn tại" });
+    }
+
+    const profile = user.toObject();
+    profile.nickname = req.user.contactNicknames?.get(userId) ?? "";
+    return res.status(200).json({ profile });
+  } catch (error) {
+    console.error("Lỗi khi lấy hồ sơ công khai:", error);
+    return res.status(500).json({ message: "Lỗi hệ thống" });
+  }
+};
+
+export const updateContactNickname = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { nickname } = req.body;
+    if (
+      !mongoose.Types.ObjectId.isValid(userId) ||
+      userId === req.user._id.toString()
+    ) {
+      return res.status(400).json({ message: "Người dùng không hợp lệ" });
+    }
+    if (typeof nickname !== "string" || nickname.length > 40) {
+      return res.status(400).json({
+        message: "Biệt danh không được vượt quá 40 ký tự",
+      });
+    }
+
+    const isConversationParticipant = await Conversation.exists({
+      type: "direct",
+      "participants.userId": {
+        $all: [req.user._id, new mongoose.Types.ObjectId(userId)],
+      },
+    });
+    if (!isConversationParticipant) {
+      return res.status(403).json({
+        message: "Bạn không có quyền đặt biệt danh cho người dùng này",
+      });
+    }
+
+    const normalizedNickname = nickname.trim();
+    const currentUser = await User.findById(req.user._id).select(
+      "contactNicknames",
+    );
+    if (!currentUser) {
+      return res.status(404).json({ message: "Người dùng không tồn tại" });
+    }
+    if (normalizedNickname) {
+      currentUser.contactNicknames.set(userId, normalizedNickname);
+    } else {
+      currentUser.contactNicknames.delete(userId);
+    }
+    await currentUser.save();
+
+    return res.status(200).json({ nickname: normalizedNickname });
+  } catch (error) {
+    console.error("Lỗi khi cập nhật biệt danh:", error);
+    return res.status(500).json({ message: "Không thể cập nhật biệt danh" });
   }
 };
 

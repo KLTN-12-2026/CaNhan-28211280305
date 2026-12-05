@@ -26,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatStore } from "@/stores/useChatStore";
+import { useSocketStore } from "@/stores/useSocketStore";
 import { userService } from "@/services/userService";
 import type { BlockedUser, User } from "@/types/user";
 import Logout from "../auth/Logout";
@@ -36,6 +37,7 @@ import { toast } from "sonner";
 export function NavUser({ user }: { user: User }) {
   const { isMobile } = useSidebar();
   const setUser = useAuthStore((state) => state.setUser);
+  const socket = useSocketStore((state) => state.socket);
   const [blockedUsersOpen, setBlockedUsersOpen] = useState(false);
   const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
   const [blockedUsersLoading, setBlockedUsersLoading] = useState(false);
@@ -70,6 +72,25 @@ export function NavUser({ user }: { user: User }) {
       active = false;
     };
   }, [blockedUsersOpen, blockedUsersRetry]);
+
+  useEffect(() => {
+    if (!socket || !blockedUsersOpen) return;
+    const refreshBlockedUsers = () => {
+      setBlockedUsersError(false);
+      userService
+        .getBlockedUsers()
+        .then(setBlockedUsers)
+        .catch((error) => {
+          console.error("Lỗi khi đồng bộ danh sách chặn:", error);
+          setBlockedUsersError(true);
+          toast.error("Không thể cập nhật danh sách chặn");
+        });
+    };
+    socket.on("blocked-users:updated", refreshBlockedUsers);
+    return () => {
+      socket.off("blocked-users:updated", refreshBlockedUsers);
+    };
+  }, [socket, blockedUsersOpen]);
 
   const handleUnblock = async (blockedUser: BlockedUser) => {
     try {

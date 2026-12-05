@@ -6,6 +6,7 @@ import { getUserConversationsForSocketIO } from "../controllers/conversationCont
 import Conversation from "../models/Conversation.js";
 import mongoose from "mongoose";
 import Message from "../models/Message.js";
+import User from "../models/User.js";
 import {
   emitNewMessage,
   updateConversationAfterCreateMessage,
@@ -398,13 +399,18 @@ io.on("connection", async (socket) => {
     });
   });
 
-  socket.on("disconnect", () => {
+  socket.on("disconnect", async () => {
     const sockets = onlineUser.get(userId);
     if (sockets) {
       sockets.delete(socket.id);
     }
     if (sockets?.size === 0) {
       onlineUser.delete(userId);
+      try {
+        await User.updateOne({ _id: userId }, { $set: { lastSeenAt: new Date() } });
+      } catch (error) {
+        console.error("Lỗi khi cập nhật thời gian truy cập cuối:", error);
+      }
       broadcastOnlineUsers();
     }
     console.log(`socket disconnected: ${socket.id}`);

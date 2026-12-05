@@ -1,5 +1,5 @@
 import type { Socket } from "socket.io-client";
-import type { Conversation, Message } from "./chat";
+import type { Conversation, Message, MessageAttachment } from "./chat";
 import type { Friend, FriendRequest, User } from "./user";
 
 export interface AuthState {
@@ -63,14 +63,21 @@ export interface ChatState {
     content: string,
     imgUrl?: string,
     replyToId?: string,
+    attachment?: MessageAttachment,
   ) => Promise<void>;
   sendGroupMessage: (
     conversationId: string,
     content: string,
     imgUrl?: string,
     replyToId?: string,
+    attachment?: MessageAttachment,
   ) => Promise<void>;
   addMessage: (message: Message) => Promise<void>;
+  toggleMessageReaction: (messageId: string, emoji: string) => Promise<void>;
+  recallMessage: (messageId: string) => Promise<void>;
+  deleteMessageForMe: (messageId: string) => Promise<void>;
+  removeMessageForMe: (conversationId: string, messageId: string) => void;
+  updateMessage: (message: Message) => void;
   updateConversation: (conversation: Partial<Conversation>) => void;
   markAsSeen: () => Promise<void>;
   addConvo: (convo: Conversation) => void;

@@ -30,8 +30,44 @@ export const useSocketStore = create<SocketState>((set, get) => ({
         set({ onlineUsers: userIds.map(String) });
       }
     });
+    socket.on("blocked-users:updated", ({ blockedUsers }) => {
+      if (!Array.isArray(blockedUsers)) return;
+      const user = useAuthStore.getState().user;
+      if (user) {
+        useAuthStore.getState().setUser({
+          ...user,
+          blockedUsers: blockedUsers.map(String),
+        });
+      }
+    });
+    socket.on(
+      "conversation:block-status-updated",
+      ({ conversationId, isBlocked }) => {
+        if (
+          typeof conversationId !== "string" ||
+          typeof isBlocked !== "boolean"
+        ) {
+          return;
+        }
+        useChatStore.getState().updateConversation({
+          _id: conversationId,
+          isBlocked,
+        });
+      },
+    );
     socket.on("disconnect", () => {
       set({ onlineUsers: [], typingUsers: {} });
+    });
+    socket.on("session:revoked", () => {
+      get().disconnectSocket();
+      useAuthStore.getState().clearState();
+      toast.error("Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.");
+    });
+    socket.on("connect_error", (error) => {
+      if (error.message !== "SESSION_REVOKED") return;
+      get().disconnectSocket();
+      useAuthStore.getState().clearState();
+      toast.error("Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.");
     });
     socket.on("typing:start", ({ conversationId, userId, displayName }) => {
       if (
@@ -82,6 +118,9 @@ export const useSocketStore = create<SocketState>((set, get) => ({
         _id: conversation.lastMessage._id,
         content: conversation.lastMessage.content,
         imgUrl: conversation.lastMessage.imgUrl,
+        attachment: conversation.lastMessage.attachment,
+        isRecalled: conversation.lastMessage.isRecalled,
+        isDeletedForMe: conversation.lastMessage.isDeletedForMe,
         createdAt: conversation.lastMessage.createdAt,
         sender: {
           _id: conversation.lastMessage.senderId,
@@ -99,6 +138,18 @@ export const useSocketStore = create<SocketState>((set, get) => ({
       }
       chatStore.updateConversation(updatedConversation);
     });
+    socket.on("message:reaction-updated", (message) => {
+      useChatStore.getState().updateMessage(message);
+    });
+    socket.on("message:recalled", ({ message }) => {
+      useChatStore.getState().updateMessage(message);
+    });
+    socket.on(
+      "message:deleted-for-user",
+      ({ conversationId, messageId }) => {
+        useChatStore.getState().removeMessageForMe(conversationId, messageId);
+      },
+    );
     socket.on("read-message", ({ conversation, lastMessage }) => {
       const updated = {
         _id: conversation._id,

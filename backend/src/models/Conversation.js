@@ -33,6 +33,16 @@ const groupSchema = new mongoose.Schema(
   }
 );
 
+const lastMessageAttachmentSchema = new mongoose.Schema(
+  {
+    url: String,
+    name: String,
+    mimeType: String,
+    size: Number,
+  },
+  { _id: false },
+);
+
 const lastMessageSchema = new mongoose.Schema(
   {
     _id: { type: String },
@@ -43,6 +53,14 @@ const lastMessageSchema = new mongoose.Schema(
     imgUrl: {
       type: String,
       default: null,
+    },
+    attachment: {
+      type: lastMessageAttachmentSchema,
+      default: null,
+    },
+    isRecalled: {
+      type: Boolean,
+      default: false,
     },
     senderId: {
       type: mongoose.Schema.Types.ObjectId,

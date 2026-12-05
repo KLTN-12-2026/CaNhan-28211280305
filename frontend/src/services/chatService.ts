@@ -1,5 +1,9 @@
 import api from "@/lib/axios";
-import type { ConversationResponse, Message } from "@/types/chat";
+import type {
+  ConversationResponse,
+  Message,
+  MessageAttachment,
+} from "@/types/chat";
 
 interface FetchMessageProps {
   messages: Message[];
@@ -94,6 +98,7 @@ export const chatService = {
     imgUrl?: string,
     conversationId?: string,
     replyToId?: string,
+    attachment?: MessageAttachment,
   ) {
     const res = await api.post("/messages/direct", {
       recipientId,
@@ -101,6 +106,7 @@ export const chatService = {
       imgUrl,
       conversationId,
       replyToId,
+      attachment,
     });
     return res.data.message;
   },
@@ -109,14 +115,33 @@ export const chatService = {
     content: string = "",
     imgUrl?: string,
     replyToId?: string,
+    attachment?: MessageAttachment,
   ) {
     const res = await api.post("/messages/group", {
       conversationId,
       content,
       imgUrl,
       replyToId,
+      attachment,
     });
     return res.data.message;
+  },
+  async toggleMessageReaction(
+    messageId: string,
+    emoji: string,
+  ): Promise<Message> {
+    const res = await api.patch(`/messages/${messageId}/reactions`, { emoji });
+    return res.data.message;
+  },
+  async recallMessage(messageId: string): Promise<Message> {
+    const res = await api.patch(`/messages/${messageId}/recall`);
+    return res.data.message;
+  },
+  async deleteMessageForMe(
+    messageId: string,
+  ): Promise<{ messageId: string; conversationId: string }> {
+    const res = await api.delete(`/messages/${messageId}`);
+    return res.data;
   },
   async markAsSeen(conversationId: string) {
     const res = await api.patch(`/conversations/${conversationId}/seen`);
@@ -165,5 +190,21 @@ export const chatService = {
       },
     });
     return res.data.imgUrl;
+  },
+  async uploadDocument(file: File): Promise<MessageAttachment> {
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await api.post("/messages/upload-file", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return res.data.attachment;
+  },
+  async downloadAttachment(messageId: string): Promise<Blob> {
+    const res = await api.get(`/messages/${messageId}/download`, {
+      responseType: "blob",
+    });
+    return res.data;
   },
 };

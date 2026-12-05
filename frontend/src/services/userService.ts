@@ -1,7 +1,15 @@
 import api from "@/lib/axios";
-import type { BlockedUser } from "@/types/user";
+import type { BlockedUser, PublicUserProfile } from "@/types/user";
 
 export const userService = {
+  getPublicProfile: async (userId: string): Promise<PublicUserProfile> => {
+    const res = await api.get(`/users/${userId}/profile`);
+    return res.data.profile;
+  },
+  updateContactNickname: async (userId: string, nickname: string) => {
+    const res = await api.put(`/users/${userId}/nickname`, { nickname });
+    return res.data as { nickname: string };
+  },
   getBlockedUsers: async (): Promise<BlockedUser[]> => {
     const res = await api.get("/users/blocked");
     return res.data.blockedUsers;

@@ -16,10 +16,20 @@ export interface Group {
   createBy: string;
 }
 
+export interface MessageAttachment {
+  url: string;
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
 export interface LastMessage {
   _id: string;
   content: string;
   imgUrl?: string | null;
+  attachment?: MessageAttachment | null;
+  isRecalled?: boolean;
+  isDeletedForMe?: boolean;
   createdAt: string;
   sender: {
     _id: string;
@@ -55,6 +65,11 @@ export interface CallDetails {
   endedAt: string;
 }
 
+export interface MessageReaction {
+  emoji: string;
+  userIds: string[];
+}
+
 export interface ReplyReference {
   _id: string;
   senderId: {
@@ -63,7 +78,9 @@ export interface ReplyReference {
   } | null;
   content: string | null;
   imgUrl?: string | null;
+  attachment?: MessageAttachment | null;
   callDetails?: CallDetails | null;
+  isRecalled?: boolean;
 }
 
 export interface Message {
@@ -72,8 +89,11 @@ export interface Message {
   senderId: string;
   content: string | null;
   imgUrl?: string | null;
+  attachment?: MessageAttachment | null;
   replyTo?: ReplyReference | null;
   callDetails?: CallDetails | null;
+  reactions?: MessageReaction[];
+  isRecalled?: boolean;
   updatedAt?: string | null;
   createdAt: string;
   isOwn?: boolean;

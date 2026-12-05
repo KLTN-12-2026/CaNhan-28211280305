@@ -1,6 +1,8 @@
+import mongoose from "mongoose";
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import { io } from "../socket/index.js";
+import { serializeMessage } from "../utils/messageHelper.js";
 
 const isDirectConversationBlocked = (conversation, currentUser) => {
   if (conversation.type !== "direct") return false;
@@ -113,6 +115,18 @@ export const getConversation = async (req, res) => {
         path: "seenBy.userId",
         select: "displayName avatarUrl",
       });
+    const lastMessageIds = conversations
+      .map((conversation) => conversation.lastMessage?._id)
+      .filter(Boolean);
+    const hiddenLastMessages = await Message.find({
+      _id: { $in: lastMessageIds },
+      deletedFor: userId,
+    })
+      .select("_id")
+      .lean();
+    const hiddenLastMessageIds = new Set(
+      hiddenLastMessages.map((message) => message._id.toString()),
+    );
     const formated = conversations.map((convo) => {
       const participants = (convo.participants || []).map((p) => ({
         _id: p.userId?._id,
@@ -121,9 +135,14 @@ export const getConversation = async (req, res) => {
         joinedAt: p.joinedAt,
       }));
       const isBlocked = isDirectConversationBlocked(convo, req.user);
+      const lastMessage = convo.lastMessage?.toObject?.() ?? convo.lastMessage;
+      if (lastMessage && hiddenLastMessageIds.has(lastMessage._id.toString())) {
+        lastMessage.isDeletedForMe = true;
+      }
 
       return {
         ...convo.toObject(),
+        lastMessage,
         unreadCounts: convo.unreadCounts || {},
         participants,
         isBlocked,
@@ -140,16 +159,33 @@ export const getMessages = async (req, res) => {
   try {
     const { conversationId } = req.params;
     const { limit = 50, cursor } = req.query;
-    const query = { conversationId };
+    if (!mongoose.Types.ObjectId.isValid(conversationId)) {
+      return res.status(400).json({ message: "Cuộc trò chuyện không hợp lệ" });
+    }
+    const isParticipant = await Conversation.exists({
+      _id: conversationId,
+      "participants.userId": req.user._id,
+    });
+    if (!isParticipant) {
+      return res.status(403).json({
+        message: "Bạn không có quyền xem tin nhắn trong cuộc trò chuyện này",
+      });
+    }
+    const query = {
+      conversationId,
+      deletedFor: { $ne: req.user._id },
+    };
     if (cursor) {
       query.createdAt = { $lt: new Date(cursor) };
     }
     let messages = await Message.find(query)
       .populate({
         path: "replyTo",
-        select: "content imgUrl senderId callDetails",
+        match: { deletedFor: { $ne: req.user._id } },
+        select: "content imgUrl attachment senderId callDetails isRecalled",
         populate: { path: "senderId", select: "displayName" },
       })
+      .select("-deletedFor")
       .sort({ createdAt: -1 })
       .limit(Number(limit) + 1);
     let nextCursor = null;
@@ -159,7 +195,9 @@ export const getMessages = async (req, res) => {
       messages.pop();
     }
     messages.reverse();
-    return res.status(200).json({ messages, nextCursor });
+    return res
+      .status(200)
+      .json({ messages: messages.map(serializeMessage), nextCursor });
   } catch (error) {
     console.error("Lỗi khi lấy messages:", error);
     return res.status(500).json({ message: "Lỗi hệ thống" });
@@ -208,16 +246,22 @@ export const MarkAsSeen = async (req, res) => {
         new: true,
       },
     );
+    if (!updated) {
+      return res.status(404).json({ message: "Cuộc trò chuyện không tồn tại" });
+    }
+    const updatedConversation = updated.toObject();
+    const updatedLastMessage = updatedConversation.lastMessage;
     io.to(conversationId).emit("read-message", {
-      conversation: updated,
-      lastMessage: {
-        _id: updated?.lastMessage._id,
-        content: updated?.lastMessage.content,
-        createdAt: updated?.lastMessage.createdAt,
-        sender: {
-          _id: updated?.lastMessage.senderId,
-        },
-      },
+      conversation: updatedConversation,
+      lastMessage: updatedLastMessage
+        ? {
+            _id: updatedLastMessage._id,
+            content: updatedLastMessage.content,
+            isRecalled: updatedLastMessage.isRecalled,
+            createdAt: updatedLastMessage.createdAt,
+            sender: { _id: updatedLastMessage.senderId },
+          }
+        : null,
     });
     return res.status(200).json({
       message: "Đã đánh dấu tin nhắn đã xem",

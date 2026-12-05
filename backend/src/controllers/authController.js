@@ -3,6 +3,7 @@ import User from "../models/User.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import mongoose from "mongoose";
+import { io } from "../socket/index.js";
 import Session from "../models/Session.js";
 import OTP from "../models/OTP.js";
 import {
@@ -14,13 +15,37 @@ import {
 const ACCESS_TOKEN_TTL = "60d";
 const REFRESH_TOKEN_TTL = 14 * 24 * 60 * 60 * 1000;
 
-const createLoginSession = async (req, user) => {
-  const accessToken = jwt.sign(
-    { userId: user._id },
-    process.env.ACCESS_TOKEN_SECRET,
-    { expiresIn: ACCESS_TOKEN_TTL },
-  );
+const getAccessToken = (req) => {
+  const authorization = req.headers.authorization;
+  return authorization?.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length)
+    : null;
+};
 
+const notifyRevokedSessions = async (userId, sessions, currentAccessToken) => {
+  const revokedSessionIds = new Set(
+    sessions.map((session) => session._id.toString()),
+  );
+  if (revokedSessionIds.size === 0) return;
+
+  const currentAccessTokenHash = currentAccessToken
+    ? crypto.createHash("sha256").update(currentAccessToken).digest("hex")
+    : null;
+  const sockets = await io.in(userId.toString()).fetchSockets();
+  sockets.forEach((socket) => {
+    const isCurrentSocket =
+      currentAccessTokenHash &&
+      socket.data.accessTokenHash === currentAccessTokenHash;
+    const shouldRevoke = socket.data.sessionId
+      ? revokedSessionIds.has(socket.data.sessionId)
+      : currentAccessTokenHash && !isCurrentSocket;
+    if (shouldRevoke && !isCurrentSocket) {
+      socket.emit("session:revoked");
+    }
+  });
+};
+
+const createLoginSession = async (req, user) => {
   const refreshToken = crypto.randomBytes(64).toString("hex");
   const forwardedFor = req.headers["x-forwarded-for"];
   const ipAddress =
@@ -28,7 +53,7 @@ const createLoginSession = async (req, user) => {
       ? forwardedFor.split(",")[0].trim()
       : req.ip) || null;
 
-  await Session.create({
+  const session = await Session.create({
     userId: user._id,
     refreshToken,
     expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL),
@@ -36,6 +61,12 @@ const createLoginSession = async (req, user) => {
     userAgent: req.get("user-agent") || null,
     lastSeenAt: new Date(),
   });
+
+  const accessToken = jwt.sign(
+    { userId: user._id, sessionId: session._id.toString() },
+    process.env.ACCESS_TOKEN_SECRET,
+    { expiresIn: ACCESS_TOKEN_TTL },
+  );
 
   return { accessToken, refreshToken };
 };
@@ -323,7 +354,14 @@ export const signOut = async (req, res) => {
   try {
     const token = req.cookies?.refreshToken;
     if (token) {
-      await Session.deleteOne({ refreshToken: token });
+      const session = await Session.findOneAndDelete({ refreshToken: token });
+      if (session) {
+        await notifyRevokedSessions(
+          session.userId,
+          [session],
+          getAccessToken(req),
+        );
+      }
 
       res.clearCookie("refreshToken");
     }
@@ -380,6 +418,11 @@ export const revokeLoginSession = async (req, res) => {
     }
 
     await Session.deleteOne({ _id: session._id });
+    await notifyRevokedSessions(
+      req.user._id,
+      [session],
+      getAccessToken(req),
+    );
     return res.status(200).json({ message: "Đã đăng xuất thiết bị" });
   } catch (error) {
     console.error("Lỗi khi đăng xuất phiên:", error);
@@ -390,10 +433,33 @@ export const revokeLoginSession = async (req, res) => {
 export const revokeOtherLoginSessions = async (req, res) => {
   try {
     const currentRefreshToken = req.cookies?.refreshToken;
+    if (!currentRefreshToken) {
+      return res.status(401).json({
+        message: "Không tìm thấy phiên đăng nhập hiện tại",
+      });
+    }
+    const currentSession = await Session.findOne({
+      userId: req.user._id,
+      refreshToken: currentRefreshToken,
+    }).select("_id");
+    if (!currentSession) {
+      return res.status(401).json({
+        message: "Phiên đăng nhập hiện tại không hợp lệ",
+      });
+    }
+    const sessions = await Session.find({
+      userId: req.user._id,
+      refreshToken: { $ne: currentRefreshToken },
+    }).select("_id");
     await Session.deleteMany({
       userId: req.user._id,
       refreshToken: { $ne: currentRefreshToken },
     });
+    await notifyRevokedSessions(
+      req.user._id,
+      sessions,
+      getAccessToken(req),
+    );
     return res.status(200).json({
       message: "Đã đăng xuất các thiết bị khác",
     });
@@ -427,6 +493,7 @@ export const refreshToken = async (req, res) => {
     const accessToken = jwt.sign(
       {
         userId: session.userId,
+        sessionId: session._id.toString(),
       },
       process.env.ACCESS_TOKEN_SECRET,
       { expiresIn: REFRESH_TOKEN_TTL },

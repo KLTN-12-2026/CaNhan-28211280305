@@ -74,33 +74,78 @@ export const useChatStore = create<ChatState>()(
           set({ messageLoading: false });
         }
       },
-      sendDirectMessage: async (recipentId, content, imgUrl, replyToId) => {
+      sendDirectMessage: async (
+        recipentId,
+        content,
+        imgUrl,
+        replyToId,
+        attachment,
+      ) => {
         try {
           const { activeConversationId } = get();
-          await chatService.sendDirectMessage(
+          const sentMessage = await chatService.sendDirectMessage(
             recipentId,
             content,
             imgUrl,
             activeConversationId || undefined,
             replyToId,
+            attachment,
           );
-          set((state) => ({
-            conversations: state.conversations.map((c) =>
-              c._id === activeConversationId ? { ...c, seenBy: [] } : c,
-            ),
-          }));
+          const { user } = useAuthStore.getState();
+          if (activeConversationId) {
+            set((state) => ({
+              conversations: state.conversations.map((conversation) => {
+                if (conversation._id !== activeConversationId) {
+                  return conversation;
+                }
+
+                const sentAt = new Date(sentMessage.createdAt).getTime();
+                const currentLastMessageAt = new Date(
+                  conversation.lastMessage?.createdAt ?? 0,
+                ).getTime();
+                if (currentLastMessageAt > sentAt) {
+                  return { ...conversation, seenBy: [] };
+                }
+
+                return {
+                  ...conversation,
+                  lastMessageAt: sentMessage.createdAt,
+                  lastMessage: {
+                    _id: sentMessage._id,
+                    content: sentMessage.content ?? "",
+                    imgUrl: sentMessage.imgUrl ?? null,
+                    attachment: sentMessage.attachment ?? null,
+                    createdAt: sentMessage.createdAt,
+                    sender: {
+                      _id: user?._id ?? sentMessage.senderId,
+                      displayName: user?.displayName ?? "",
+                      avatarUrl: user?.avatarUrl ?? null,
+                    },
+                  },
+                  seenBy: [],
+                };
+              }),
+            }));
+          }
         } catch (error) {
           console.error("Lỗi xãy ra khi gửi DirectMessage", error);
           throw error;
         }
       },
-      sendGroupMessage: async (conversationId, content, imgUrl, replyToId) => {
+      sendGroupMessage: async (
+        conversationId,
+        content,
+        imgUrl,
+        replyToId,
+        attachment,
+      ) => {
         try {
           await chatService.sendGroupMessage(
             conversationId,
             content,
             imgUrl,
             replyToId,
+            attachment,
           );
           set((state) => ({
             conversations: state.conversations.map((c) =>
@@ -142,11 +187,129 @@ export const useChatStore = create<ChatState>()(
           console.error("Lỗi xảy ra khi add message", error);
         }
       },
+      toggleMessageReaction: async (messageId, emoji) => {
+        const message = await chatService.toggleMessageReaction(messageId, emoji);
+        get().updateMessage(message);
+      },
+      recallMessage: async (messageId) => {
+        const message = await chatService.recallMessage(messageId);
+        get().updateMessage(message);
+      },
+      deleteMessageForMe: async (messageId) => {
+        const result = await chatService.deleteMessageForMe(messageId);
+        get().removeMessageForMe(result.conversationId, result.messageId);
+      },
+      removeMessageForMe: (conversationId, messageId) => {
+        set((state) => {
+          const currentMessages = state.messages[conversationId];
+          const messages = currentMessages
+            ? {
+                ...state.messages,
+                [conversationId]: {
+                  ...currentMessages,
+                  items: currentMessages.items
+                    .filter((message) => message._id !== messageId)
+                    .map((message) =>
+                      message.replyTo?._id === messageId
+                        ? { ...message, replyTo: null }
+                        : message,
+                    ),
+                },
+              }
+            : state.messages;
+          const conversations = state.conversations.map((conversation) => {
+            if (
+              conversation._id !== conversationId ||
+              conversation.lastMessage?._id !== messageId
+            ) {
+              return conversation;
+            }
+            return {
+              ...conversation,
+              lastMessage: {
+                ...conversation.lastMessage,
+                isDeletedForMe: true,
+              },
+            };
+          });
+          return { messages, conversations };
+        });
+      },
+      updateMessage: (message) => {
+        const currentUserId = useAuthStore.getState().user?._id;
+        set((state) => {
+          const conversationMessages = state.messages[message.conversationId];
+          const items = conversationMessages?.items.map((item) => {
+            if (item._id === message._id) {
+              return {
+                ...item,
+                ...message,
+                isOwn: message.senderId === currentUserId,
+              };
+            }
+            if (message.isRecalled && item.replyTo?._id === message._id) {
+              return {
+                ...item,
+                replyTo: {
+                  ...item.replyTo,
+                  content: null,
+                  imgUrl: null,
+                  callDetails: null,
+                  isRecalled: true,
+                },
+              };
+            }
+            return item;
+          });
+          return {
+            messages:
+              conversationMessages && items
+                ? {
+                    ...state.messages,
+                    [message.conversationId]: {
+                      ...conversationMessages,
+                      items,
+                    },
+                  }
+                : state.messages,
+            conversations: state.conversations.map((conversation) =>
+              message.isRecalled &&
+              conversation._id === message.conversationId &&
+              conversation.lastMessage?._id === message._id
+                ? {
+                    ...conversation,
+                    lastMessage: {
+                      ...conversation.lastMessage,
+                      content: "",
+                      imgUrl: null,
+                      isRecalled: true,
+                    },
+                  }
+                : conversation,
+            ),
+          };
+        });
+      },
       updateConversation: (conversation) => {
         set((state) => ({
-          conversations: state.conversations.map((c) =>
-            c._id === conversation._id ? { ...c, ...conversation } : c,
-          ),
+          conversations: state.conversations.map((c) => {
+            if (c._id !== conversation._id) return c;
+            const updated = { ...c, ...conversation };
+            if (
+              c.lastMessage &&
+              conversation.lastMessage &&
+              c.lastMessage._id === conversation.lastMessage._id &&
+              c.lastMessage.isDeletedForMe
+            ) {
+              updated.lastMessage = {
+                ...conversation.lastMessage,
+                isDeletedForMe: true,
+              };
+            } else if (conversation.lastMessage === undefined) {
+              updated.lastMessage = c.lastMessage;
+            }
+            return updated;
+          }),
         }));
       },
       markAsSeen: async () => {

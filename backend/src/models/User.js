@@ -55,6 +55,19 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    lastSeenAt: {
+      type: Date,
+      default: null,
+    },
+    contactNicknames: {
+      type: Map,
+      of: {
+        type: String,
+        trim: true,
+        maxlength: 40,
+      },
+      default: {},
+    },
     blockedUsers: [
       {
         type: mongoose.Schema.Types.ObjectId,

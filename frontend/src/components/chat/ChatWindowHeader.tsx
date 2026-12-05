@@ -20,16 +20,45 @@ import {
   ShieldCheck,
   Phone,
   Video,
+  UserRound,
+  Pencil,
 } from "lucide-react";
 import { SidebarTrigger } from "../ui/sidebar";
 import GroupChatAvatar from "./GroupChatAvatar";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Flag } from "lucide-react";
 import { ReportModal } from "../report/ReportModal";
 import { userService } from "@/services/userService";
 import { useAudioCallStore } from "@/stores/useAudioCallStore";
 import { getCallMediaErrorMessage } from "@/lib/callMedia";
+import FriendProfileDialog from "./FriendProfileDialog";
+import NicknameDialog from "./NicknameDialog";
+
+const formatLastSeen = (lastSeenAt: string, now: number) => {
+  const elapsedSeconds = Math.max(
+    0,
+    Math.floor((now - new Date(lastSeenAt).getTime()) / 1000),
+  );
+  if (!Number.isFinite(elapsedSeconds)) return "Ngoại tuyến";
+  if (elapsedSeconds < 60) return "Truy cập vừa xong";
+
+  const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+    ["year", 60 * 60 * 24 * 365],
+    ["month", 60 * 60 * 24 * 30],
+    ["day", 60 * 60 * 24],
+    ["hour", 60 * 60],
+    ["minute", 60],
+  ];
+  const [unit, secondsPerUnit] = units.find(
+    ([, seconds]) => elapsedSeconds >= seconds,
+  )!;
+  const amount = Math.floor(elapsedSeconds / secondsPerUnit);
+  const relativeTime = new Intl.RelativeTimeFormat("vi", {
+    numeric: "always",
+  }).format(-amount, unit);
+  return `Truy cập ${relativeTime}`;
+};
 
 const ChatWindowHeader = ({ chat }: { chat?: Conversation }) => {
   const {
@@ -42,8 +71,59 @@ const ChatWindowHeader = ({ chat }: { chat?: Conversation }) => {
   const { onlineUsers, socket } = useSocketStore();
   const { call, startCall } = useAudioCallStore();
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isFriendProfileOpen, setIsFriendProfileOpen] = useState(false);
+  const [lastSeenAt, setLastSeenAt] = useState<string | null>(null);
+  const [lastSeenLoadFailed, setLastSeenLoadFailed] = useState(false);
+  const [clock, setClock] = useState(Date.now());
+  const [friendNickname, setFriendNickname] = useState("");
+  const [isNicknameDialogOpen, setIsNicknameDialogOpen] = useState(false);
   let otherUser: Participant | null = null;
   chat = chat ?? conversations.find((c) => c._id === activeConversationId);
+
+  if (chat?.type === "direct") {
+    otherUser =
+      chat.participants.find((participant) => participant._id !== user?._id) ??
+      null;
+  }
+  const otherUserId = otherUser?._id;
+  const isOtherUserOnline = Boolean(
+    otherUserId && onlineUsers.includes(otherUserId),
+  );
+
+  useEffect(() => {
+    let isCurrentRequest = true;
+    setLastSeenLoadFailed(false);
+    setFriendNickname("");
+    if (!otherUserId) {
+      setLastSeenAt(null);
+      return () => {
+        isCurrentRequest = false;
+      };
+    }
+
+    userService
+      .getPublicProfile(otherUserId)
+      .then((profile) => {
+        if (isCurrentRequest) {
+          setLastSeenAt(profile.lastSeenAt ?? null);
+          setFriendNickname(profile.nickname?.trim() ?? "");
+        }
+      })
+      .catch((error) => {
+        console.error("Lỗi khi tải thời gian truy cập cuối:", error);
+        if (isCurrentRequest) setLastSeenLoadFailed(true);
+      });
+
+    return () => {
+      isCurrentRequest = false;
+    };
+  }, [otherUserId, isOtherUserOnline]);
+
+  useEffect(() => {
+    if (!lastSeenAt || isOtherUserOnline) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [lastSeenAt, isOtherUserOnline]);
 
   if (!chat) {
     return (
@@ -54,8 +134,6 @@ const ChatWindowHeader = ({ chat }: { chat?: Conversation }) => {
   }
 
   if (chat.type === "direct") {
-    const otherUsers = chat.participants.filter((p) => p._id !== user?._id);
-    otherUser = otherUsers.length > 0 ? otherUsers[0] : null;
     if (!user || !otherUser) return null;
   }
 
@@ -104,6 +182,10 @@ const ChatWindowHeader = ({ chat }: { chat?: Conversation }) => {
     }
   };
 
+  const handleNicknameSaved = (nickname: string) => {
+    setFriendNickname(nickname);
+  };
+
   return (
     <>
       <header className="sticky top-0 z-10 px-4 py-2 flex items-center bg-background justify-between">
@@ -139,11 +221,39 @@ const ChatWindowHeader = ({ chat }: { chat?: Conversation }) => {
               )}
             </div>
             {/* name */}
-            <h2 className="font-semibold text-foreground">
-              {chat.type === "direct"
-                ? otherUser?.displayName
-                : chat.group?.name}
-            </h2>
+            <div className="min-w-0">
+              <div className="group/name flex min-w-0 items-center gap-1">
+                <h2 className="truncate font-semibold text-foreground">
+                  {chat.type === "direct"
+                    ? friendNickname || otherUser?.displayName
+                    : chat.group?.name}
+                </h2>
+                {chat.type === "direct" && otherUser && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Đặt biệt danh"
+                    title="Đặt biệt danh"
+                    className="size-6 shrink-0 opacity-0 transition-opacity group-hover/name:opacity-100 focus-visible:opacity-100"
+                    onClick={() => setIsNicknameDialogOpen(true)}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                )}
+              </div>
+              {chat.type === "direct" && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {isOtherUserOnline
+                    ? "Đang hoạt động"
+                    : lastSeenLoadFailed
+                      ? "Không thể tải trạng thái"
+                      : lastSeenAt
+                        ? formatLastSeen(lastSeenAt, clock)
+                        : "Ngoại tuyến"}
+                </p>
+              )}
+            </div>
           </div>
         </div>
 
@@ -196,6 +306,13 @@ const ChatWindowHeader = ({ chat }: { chat?: Conversation }) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
+                onClick={() => setIsFriendProfileOpen(true)}
+                className="cursor-pointer"
+              >
+                <UserRound className="size-4 mr-2" />
+                Xem thông tin cá nhân
+              </DropdownMenuItem>
+              <DropdownMenuItem
                 onClick={handleToggleBlock}
                 className="text-red-500 cursor-pointer"
               >
@@ -232,6 +349,24 @@ const ChatWindowHeader = ({ chat }: { chat?: Conversation }) => {
           onClose={() => setIsReportModalOpen(false)}
           targetType="user"
           targetId={otherUser._id}
+        />
+      )}
+      {otherUser && (
+        <FriendProfileDialog
+          userId={otherUser._id}
+          open={isFriendProfileOpen}
+          onOpenChange={setIsFriendProfileOpen}
+        />
+      )}
+      {otherUser && (
+        <NicknameDialog
+          userId={otherUser._id}
+          displayName={otherUser.displayName}
+          avatarUrl={otherUser.avatarUrl}
+          nickname={friendNickname}
+          open={isNicknameDialogOpen}
+          onOpenChange={setIsNicknameDialogOpen}
+          onSaved={handleNicknameSaved}
         />
       )}
     </>

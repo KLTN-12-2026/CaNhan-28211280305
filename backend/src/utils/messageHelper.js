@@ -1,3 +1,9 @@
+export const serializeMessage = (message) => {
+  const serialized = message.toObject ? message.toObject() : { ...message };
+  delete serialized.deletedFor;
+  return serialized;
+};
+
 export const updateConversationAfterCreateMessage = (
   conversation,
   message,
@@ -10,6 +16,7 @@ export const updateConversationAfterCreateMessage = (
       _id: message._id,
       content: message.content,
       imgUrl: message.imgUrl,
+      attachment: message.attachment?.toObject?.() ?? message.attachment ?? null,
       senderId,
       createdAt: message.createdAt,
     },
@@ -23,16 +30,16 @@ export const updateConversationAfterCreateMessage = (
 };
 
 export const emitNewMessage = (io, conversation, message) => {
+  const lastMessage = {
+    ...conversation.lastMessage,
+    imgUrl: message.imgUrl,
+    attachment: message.attachment?.toObject?.() ?? message.attachment ?? null,
+  };
   const payload = {
-    message: {
-      ...message.toObject(),
-    },
+    message: serializeMessage(message),
     conversation: {
       _id: conversation._id,
-      lastMessage: {
-        ...conversation.lastMessage,
-        imgUrl: message.imgUrl,
-      },
+      lastMessage,
       lastMessageAt: conversation.lastMessageAt,
     },
     unreadCounts: Object.fromEntries(

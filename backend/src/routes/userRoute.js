@@ -2,6 +2,8 @@ import express from "express";
 import {
   authMe,
   getBlockedUsers,
+  getPublicProfile,
+  updateContactNickname,
   searchUserByUsername,
   uploadAvatar,
   updateUserInfo,
@@ -24,6 +26,8 @@ const router = express.Router();
 
 router.get("/me", authMe);
 router.get("/blocked", getBlockedUsers);
+router.get("/:userId/profile", getPublicProfile);
+router.put("/:userId/nickname", updateContactNickname);
 router.get("/sessions", getLoginSessions);
 router.delete("/sessions/:sessionId", revokeLoginSession);
 router.delete("/sessions", revokeOtherLoginSessions);

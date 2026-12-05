@@ -19,6 +19,9 @@ const formatMessageContent = (msg) => {
   if (msg.imgUrl) {
     return `${sender}: [Ảnh]`;
   }
+  if (msg.attachment?.name) {
+    return `${sender}: [Tệp: ${msg.attachment.name}]`;
+  }
   return `${sender}: [Tin nhắn]`;
 };
 
@@ -44,7 +47,11 @@ export const generateSmartReplies = async (req, res) => {
   try {
     const { conversationId } = req.body;
 
-    const messages = await Message.find({ conversationId })
+    const messages = await Message.find({
+      conversationId,
+      deletedFor: { $ne: req.user._id },
+      isRecalled: { $ne: true },
+    })
       .sort({ createdAt: -1 })
       .limit(20)
       .populate("senderId", "displayName");

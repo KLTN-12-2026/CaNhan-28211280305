@@ -87,10 +87,11 @@ export const useAuthStore = create<AuthState>()(
 
       signOut: async () => {
         try {
-          get().clearState();
           await authService.signOut();
+          get().clearState();
           toast.success("Logout thành công");
         } catch (error) {
+          get().clearState();
           console.error(error);
           toast.error("Lỗi xãy ra khi logout. Hãy thử lại");
         }

@@ -22,6 +22,19 @@ export type BlockedUser = Pick<
   "_id" | "username" | "displayName" | "avatarUrl"
 >;
 
+export type PublicUserProfile = Pick<
+  User,
+  | "_id"
+  | "username"
+  | "displayName"
+  | "avatarUrl"
+  | "bio"
+  | "createdAt"
+> & {
+  lastSeenAt?: string | null;
+  nickname?: string | null;
+};
+
 export interface Friend {
   _id: string;
   username: string;
