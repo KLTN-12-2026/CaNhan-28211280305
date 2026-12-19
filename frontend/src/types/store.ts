@@ -81,6 +81,7 @@ export interface ChatState {
   updateConversation: (conversation: Partial<Conversation>) => void;
   markAsSeen: () => Promise<void>;
   addConvo: (convo: Conversation) => void;
+  removeConversation: (conversationId: string) => void;
   createConversation: (
     type: "direct" | "group",
     name: string,

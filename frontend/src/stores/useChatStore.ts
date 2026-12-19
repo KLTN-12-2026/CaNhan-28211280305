@@ -353,6 +353,22 @@ export const useChatStore = create<ChatState>()(
           };
         });
       },
+      removeConversation: (conversationId) => {
+        set((state) => {
+          const messages = { ...state.messages };
+          delete messages[conversationId];
+          return {
+            conversations: state.conversations.filter(
+              (conversation) => conversation._id !== conversationId,
+            ),
+            messages,
+            activeConversationId:
+              state.activeConversationId === conversationId
+                ? null
+                : state.activeConversationId,
+          };
+        });
+      },
       createConversation: async (type, name, memberIds) => {
         try {
           set({ loading: true });
@@ -375,15 +391,7 @@ export const useChatStore = create<ChatState>()(
       leaveGroup: async (conversationId) => {
         try {
           await chatService.leaveGroup(conversationId);
-          set((state) => ({
-            conversations: state.conversations.filter(
-              (c) => c._id !== conversationId,
-            ),
-            activeConversationId:
-              state.activeConversationId === conversationId
-                ? null
-                : state.activeConversationId,
-          }));
+          get().removeConversation(conversationId);
         } catch (error) {
           console.error("Lỗi xãy ra khi rời nhóm: ", error);
         }
@@ -391,15 +399,7 @@ export const useChatStore = create<ChatState>()(
       deleteConversation: async (conversationId) => {
         try {
           await chatService.deleteConversation(conversationId);
-          set((state) => ({
-            conversations: state.conversations.filter(
-              (c) => c._id !== conversationId,
-            ),
-            activeConversationId:
-              state.activeConversationId === conversationId
-                ? null
-                : state.activeConversationId,
-          }));
+          get().removeConversation(conversationId);
         } catch (error) {
           console.error("Lỗi xãy ra khi xóa cuộc trò chuyện: ", error);
         }

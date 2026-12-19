@@ -164,6 +164,10 @@ export const useSocketStore = create<SocketState>((set, get) => ({
       useChatStore.getState().addConvo(conversation);
       socket.emit("join-conversation", conversation._id);
     });
+    socket.on("conversation-deleted", ({ conversationId }) => {
+      if (typeof conversationId !== "string") return;
+      useChatStore.getState().removeConversation(conversationId);
+    });
     socket.on("call:incoming", (payload) => {
       useAudioCallStore.getState().receiveInvite(payload, socket);
     });
