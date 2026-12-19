@@ -4,6 +4,8 @@ import Conversation from "../models/Conversation.js";
 import Session from "../models/Session.js";
 import Report from "../models/Report.js";
 import AdminLog from "../models/AdminLog.js";
+import Friend from "../models/Friend.js";
+import FriendRequest from "../models/FriendRequest.js";
 import { onlineUser, io } from "../socket/index.js";
 import { sendAccountLockedEmail } from "../libs/emailService.js";
 
@@ -297,7 +299,15 @@ export const deleteUser = async (req, res) => {
         .json({ message: "Admins can only manage regular users" });
     }
 
-    await User.findByIdAndDelete(id);
+    await Promise.all([
+      User.findByIdAndDelete(id),
+      Friend.deleteMany({
+        $or: [{ userA: id }, { userB: id }],
+      }),
+      FriendRequest.deleteMany({
+        $or: [{ from: id }, { to: id }],
+      }),
+    ]);
 
     await AdminLog.create({
       adminId,

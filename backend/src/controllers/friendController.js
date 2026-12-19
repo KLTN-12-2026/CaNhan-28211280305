@@ -150,9 +150,11 @@ export const getAllFriends = async (req, res) => {
       return res.status(200).json({ friends: [] });
     }
 
-    const friends = friendships.map((f) =>
-      f.userA._id.toString() === userId.toString() ? f.userB : f.userA,
-    );
+    const friends = friendships
+      .filter((f) => f.userA && f.userB)
+      .map((f) =>
+        f.userA._id.toString() === userId.toString() ? f.userB : f.userA,
+      );
     return res.status(200).json({ friends });
   } catch (error) {
     console.error("Lỗi khi lấy danh sách bạn bè", error);
